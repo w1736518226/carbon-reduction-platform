@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="streamlit-url" content="">
+<title>中国东部地区碳减排潜力评估</title>
+<style>
+  :root { color-scheme: light; font: 16px/1.65 system-ui, "Microsoft YaHei", sans-serif; color: #17344a; background: #f0f5f5; }
+  body { margin: 0; }
+  header { background: #102e43; color: #f7faf9; padding: 54px max(24px,calc((100% - 1060px)/2)) 65px; }
+  header p { color: #d0e0e2; max-width: 690px; margin: 10px 0 22px; }
+  h1 { font-size: clamp(1.75rem, 4.5vw, 2.9rem); line-height: 1.28; max-width: 900px; margin: 12px 0; }
+  .course { font-size: .91rem; font-weight: 660; color: #9edeca; }
+  main { max-width: 1060px; margin: -26px auto 0; padding: 0 20px 44px; }
+  section { background: #fff; border: 1px solid #dbe6e8; border-radius: 15px; padding: clamp(16px,3vw,30px); margin-bottom: 18px; }
+  h2 { font-size: 1.27rem; margin: 0 0 9px; }
+  p { margin: 0 0 12px; }
+  .actions { display: flex; gap: 10px; flex-wrap: wrap; }
+  .actions a { display: inline-block; background: #e5f5ed; color: #123e37; border-radius: 7px; padding: 8px 13px; font-weight: 650; text-decoration: none; }
+  .actions a[hidden] { display: none; }
+  label { display: inline-grid; gap: 4px; margin: 8px 12px 15px 0; font-weight: 600; }
+  select { font: inherit; color: inherit; background: white; border: 1px solid #9fb4c0; border-radius: 6px; padding: 6px 10px; }
+  #series { display: grid; gap: 6px; }
+  .row { display: grid; grid-template-columns: 3.1em minmax(24px,1fr) minmax(6em,max-content); gap: 10px; align-items: center; font-variant-numeric: tabular-nums; }
+  .track { background: #ebf1f2; border-radius: 4px; }
+  .bar { height: 13px; background: #187363; border-radius: 4px; }
+  .value { text-align: right; }
+  .note { color: #466274; font-size: .9rem; margin-top: 14px; }
+</style>
+<script defer src="data.js"></script>
+<script defer src="page.js"></script>
+</head>
+<body>
+<header>
+  <div class="course">《人工智能基础与应用》课程成果</div>
+  <h1>基于机器学习的中国东部地区碳减排潜力评估与政策情景模拟研究</h1>
+  <p>比较东部十个省级地区 2011—2023 年的历史排放与碳强度，并通过模型验证和情景模拟考察给定减排参数下的预测变化。</p>
+  <nav class="actions" aria-label="项目链接">
+    <a href="#history">浏览历史数据</a>
+    <a id="repository" hidden>源码与制作说明</a>
+    <a id="live" hidden>打开完整交互应用</a>
+  </nav>
+</header>
+<main>
+  <section id="history" aria-labelledby="history-title">
+    <h2 id="history-title">历史碳排放</h2>
+    <label>地区<select id="region"><option value="">东部十地合计</option></select></label>
+    <label>指标<select id="metric"><option value="emissions">碳排放量</option><option value="intensity">碳排放强度</option></select></label>
+    <p id="summary" role="status">正在读取研究数据。</p>
+    <div id="series" aria-label="各年度数值"></div>
+    <p class="note">数据来自项目配套 Excel。区域碳强度按所选地区排放量合计除以实际 GDP 合计计算。</p>
+  </section>
+  <section>
+    <h2>模型验证与情景模拟</h2>
+    <p>完整应用比较线性回归、随机森林与 XGBoost，采用固定年份划分及扩展窗口验证，并用 SHAP 解释随机森林预测。</p>
+    <p>政策情景在同一组测试样本中调整能源消费和产业占比。预测变化对应指定的模型和情景假设。</p>
+  </section>
+</main>
+</body>
+</html>

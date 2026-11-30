@@ -1,0 +1,10 @@
+.streamlit/secrets.toml
+.env
+.env.*
+.venv/
+__pycache__/
+*.py[cod]
+~$*
+*.docx
+*.ster
+test_api.py
