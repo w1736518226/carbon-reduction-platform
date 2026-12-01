@@ -1,24 +1,4 @@
-import numpy as np
-from openai import OpenAI
-import json
-import shap
-import matplotlib.pyplot as plt
-import matplotlib
-matplotlib.rcParams["font.sans-serif"] = [
-    "Microsoft YaHei",
-    "SimHei",
-    "Arial Unicode MS",
-    "Noto Sans CJK SC",
-    "Noto Sans CJK JP",
-]
-matplotlib.rcParams["axes.unicode_minus"] = False
-from sklearn.linear_model import LinearRegression
-from sklearn.ensemble import RandomForestRegressor
-from sklearn.metrics import mean_squared_error, mean_absolute_error, r2_score
-from xgboost import XGBRegressor
 import streamlit as st
-import pandas as pd
-import plotly.express as px
 # =========================
 # 1. 页面基础设置
 # =========================
@@ -378,6 +358,8 @@ if page == "系统首页":
         col4.metric("数据状态", "已导入")
 
         if "emissions" in df.columns:
+            import plotly.express as px
+
             st.subheader("碳排放总体趋势")
 
             trend = df.groupby("year")["emissions"].sum().reset_index()
@@ -415,6 +397,8 @@ if page == "系统首页":
 # 5. 数据管理
 # =========================
 elif page == "数据管理":
+    import pandas as pd
+
     st.title("📁 数据管理中心")
     st.caption("东部地区碳排放数据导入、预览与质量检查")
 
@@ -665,6 +649,9 @@ elif page == "数据管理":
 # 6. 碳排放分析
 # =========================
 elif page == "碳排放分析":
+    import pandas as pd
+    import plotly.express as px
+
     st.title("📊 东部地区碳排放分析")
     st.caption("基于真实统计数据的碳排放变化与区域差异分析")
 
@@ -922,6 +909,8 @@ elif page == "碳排放分析":
 # 7. 减排潜力评估
 # =========================
 elif page == "减排潜力评估":
+    import pandas as pd
+
 
     st.title("🤖 碳排放机器学习预测与SHAP解释")
     st.caption("模型比较、滚动时间验证与机器学习可解释性分析")
@@ -1015,6 +1004,10 @@ elif page == "减排潜力评估":
                     st.subheader("二、模型训练与精度比较")
 
                     if st.button("训练三个模型并开展验证", type="primary"):
+                        from sklearn.ensemble import RandomForestRegressor
+                        from sklearn.linear_model import LinearRegression
+                        from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score
+                        from xgboost import XGBRegressor
 
                         models = {
                             "线性回归": LinearRegression(),
@@ -1126,6 +1119,7 @@ elif page == "减排潜力评估":
                     if "ml_results" in st.session_state:
 
                         results = st.session_state.ml_results
+                        import plotly.express as px
 
                         st.subheader("三、测试集模型精度")
 
@@ -1251,6 +1245,18 @@ elif page == "减排潜力评估":
 
                         
                         try:
+                                import matplotlib.pyplot as plt
+                                import numpy as np
+                                import shap
+
+                                plt.rcParams["font.sans-serif"] = [
+                                    "Microsoft YaHei",
+                                    "SimHei",
+                                    "Arial Unicode MS",
+                                    "Noto Sans CJK SC",
+                                    "Noto Sans CJK JP",
+                                ]
+                                plt.rcParams["axes.unicode_minus"] = False
                                 rf_model = st.session_state.ml_models["随机森林"]
                                 explain_X = X_test.copy()
 
@@ -1423,6 +1429,9 @@ elif page == "减排潜力评估":
 # 8. 政策情景模拟
 # =========================
 elif page == "政策情景模拟":
+    import pandas as pd
+    import plotly.express as px
+
     st.header("政策情景模拟")
     st.write("通过调整产业结构和能源消费参数，模拟不同政策情景下的碳排放变化。")
 
@@ -1637,6 +1646,10 @@ elif page == "政策情景模拟":
 # =========================
 
 elif page == "AI智能报告":
+    import json
+
+    import numpy as np
+    import pandas as pd
 
     st.header("AI智能分析报告")
 
@@ -1774,6 +1787,8 @@ elif page == "AI智能报告":
             try:
 
                 # 连接DeepSeek API
+                from openai import OpenAI
+
                 client = OpenAI(
                     api_key=st.secrets["DEEPSEEK_API_KEY"],
                     base_url="https://api.deepseek.com"
