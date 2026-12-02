@@ -1185,21 +1185,27 @@ elif page == "政策情景模拟":
         model_names = list(models)
         default_model = previous.get("使用模型", "随机森林")
         st.subheader("设置模拟参数")
-        preset = st.selectbox("参数预设", ["自定义", "零调整校验"])
+        def apply_reviewed_parameters(energy, industry):
+            st.session_state.policy_preset = "自定义"
+            st.session_state.policy_energy = energy
+            st.session_state.policy_industry = industry
+            st.session_state.run_reviewed_policy = True
+
+        preset = st.selectbox("参数预设", ["自定义", "零调整校验"], key="policy_preset")
         with st.form("policy_inputs"):
             model_name = st.selectbox(
                 "选择模拟所使用的模型", model_names,
                 index=model_names.index(default_model) if default_model in model_names else 0,
             )
             if preset == "自定义":
+                st.session_state.setdefault("policy_energy", previous.get("能源消费量下降幅度", 10))
+                st.session_state.setdefault("policy_industry", previous.get("第二产业占比下降幅度", 2))
                 c1, c2 = st.columns(2)
                 energy_reduction = c1.slider(
-                    "能源消费量下降幅度（%）", 0, 30,
-                    value=previous.get("能源消费量下降幅度", 10), key="policy_energy",
+                    "能源消费量下降幅度（%）", 0, 30, key="policy_energy",
                 )
                 industry_reduction = c2.slider(
-                    "第二产业占比下降幅度（百分点）", 0, 10,
-                    value=previous.get("第二产业占比下降幅度", 2), key="policy_industry",
+                    "第二产业占比下降幅度（百分点）", 0, 10, key="policy_industry",
                 )
             else:
                 energy_reduction, industry_reduction = 0, 0
@@ -1208,7 +1214,8 @@ elif page == "政策情景模拟":
                 "同时比较三个模型的模拟结果",
                 value=previous.get("对比模型", False),
             )
-            run_scenario = st.form_submit_button("开始模拟", type="primary", icon=":material/play_arrow:")
+            submitted = st.form_submit_button("开始模拟", type="primary", icon=":material/play_arrow:")
+        run_scenario = st.session_state.pop("run_reviewed_policy", False) or submitted
 
         baseline_label = "基准情景"
         combined_label = "综合减排"
@@ -1312,24 +1319,32 @@ elif page == "政策情景模拟":
 
         st.divider()
         st.subheader("政策参数压力测试")
-        st.caption("在完整测试样本上比较 42 组政策参数。调整目标后即可重新判定达标，无需重新预测。")
+        st.caption("在完整测试样本上比较 100 组参数。两项参数各取 10 档，保留零调整、区间上限及课堂演示的 10%／2 个百分点。")
         energy_col = "能耗降幅（%）"
         industry_col = "第二产业占比降幅（百分点）"
-        energy_steps = list(range(0, 31, 5))
-        industry_steps = list(range(0, 11, 2))
+        energy_steps = [0, 3, 7, 10, 13, 17, 20, 23, 27, 30]
+        industry_steps = [0, 1, 2, 3, 4, 6, 7, 8, 9, 10]
+        combinations = [(e, i) for e in energy_steps for i in industry_steps]
+        saved_grid = st.session_state.get("policy_grid")
+        if saved_grid is not None and len(saved_grid) != len(combinations):
+            st.session_state.pop("policy_grid")
 
-        if st.button("运行 42 组参数的三模型压力测试"):
-            combinations = [(e, i) for e in energy_steps for i in industry_steps]
+        if st.button("运行 100 组参数的三模型压力测试"):
+            grid = pd.DataFrame(combinations, columns=[energy_col, industry_col])
+            baselines = {name: model.predict(features).sum() for name, model in models.items()}
             with st.spinner("正在批量计算各模型的情景预测……"):
-                batch = pd.concat([apply_policy(e, i) for e, i in combinations], ignore_index=True)
-                grid = pd.DataFrame(combinations, columns=[energy_col, industry_col])
-                for name, fitted_model in models.items():
-                    baseline = fitted_model.predict(features).sum()
-                    prediction = fitted_model.predict(batch).reshape(len(combinations), len(features)).sum(axis=1)
-                    rates = (baseline - prediction) / baseline * 100 if baseline > 0 else float("nan")
-                    grid[name] = rates
-                    if baseline > 0:
-                        grid.loc[(grid[energy_col] == 0) & (grid[industry_col] == 0), name] = 0.0
+                for offset in range(0, len(combinations), 10):
+                    group = combinations[offset:offset + 10]
+                    batch = pd.concat([apply_policy(e, i) for e, i in group], ignore_index=True)
+                    for name, model in models.items():
+                        baseline = baselines[name]
+                        prediction = model.predict(batch).reshape(len(group), len(features)).sum(axis=1)
+                        grid.loc[offset:offset + len(group) - 1, name] = (
+                            (baseline - prediction) / baseline * 100 if baseline > 0 else float("nan")
+                        )
+            for name, baseline in baselines.items():
+                if baseline > 0:
+                    grid.loc[0, name] = 0.0
             st.session_state.policy_grid = grid
 
         if "policy_grid" in st.session_state:
@@ -1362,8 +1377,8 @@ elif page == "政策情景模拟":
 
             st.markdown("**复核一个参数组合**")
             a, b = st.columns(2)
-            chosen_energy = a.selectbox("复核能耗降幅（%）", energy_steps, index=2)
-            chosen_industry = b.selectbox("复核第二产业占比降幅（百分点）", industry_steps, index=1)
+            chosen_energy = a.selectbox("复核能耗降幅（%）", energy_steps, index=energy_steps.index(10))
+            chosen_industry = b.selectbox("复核第二产业占比降幅（百分点）", industry_steps, index=industry_steps.index(2))
             cell = grid.loc[(grid[energy_col] == chosen_energy) & (grid[industry_col] == chosen_industry)].iloc[0]
             check = pd.DataFrame({"模型": model_names,
                                   "预测减排率（%）": [cell[name] for name in model_names]})
@@ -1372,12 +1387,27 @@ elif page == "政策情景模拟":
             )
             st.dataframe(check.round(3), hide_index=True, width="stretch")
 
+            st.button(
+                "用这组参数做详细模拟",
+                on_click=apply_reviewed_parameters,
+                args=(chosen_energy, chosen_industry),
+                help="将所选组合应用到上方的四情景模拟，并生成省际结果和明细。",
+            )
+
             with st.expander("查看全部模型达标的参数组合"):
                 choices = grid.loc[qualifies, [energy_col, industry_col, *model_names,
                                               "模型最低预测减排率（%）"]]
                 if choices.empty:
                     st.info("当前目标下，网格内没有全部模型达标的组合。")
                 else:
+                    if st.checkbox("只看两项调整幅度无法同时进一步降低的达标组合"):
+                        pairs = choices[[energy_col, industry_col]].to_numpy()
+                        no_smaller_pair = [
+                            not ((pairs <= pair).all(axis=1) & (pairs < pair).any(axis=1)).any()
+                            for pair in pairs
+                        ]
+                        choices = choices.loc[no_smaller_pair]
+                        st.caption("按网格中的两项调整幅度筛选。幅度只是参数，这里没有估算政策成本。")
                     st.dataframe(choices.round(3), hide_index=True, width="stretch")
             grid["减排率目标（%）"] = target
             st.download_button("下载压力测试 CSV", grid.to_csv(index=False).encode("utf-8-sig"),
