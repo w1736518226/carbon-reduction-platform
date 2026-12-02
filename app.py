@@ -476,7 +476,7 @@ elif page == "数据管理":
                         for key in (
                             "ml_models", "ml_results", "ml_predictions", "ml_test", "ml_features",
                             "ml_train_features", "ml_test_features", "rolling_results", "shap_importance",
-                            "scenario_details", "scenario_results", "scenario_parameters", "ai_report",
+                            "scenario_details", "scenario_results", "scenario_parameters", "policy_grid", "ai_report",
                         ):
                             st.session_state.pop(key, None)
                         st.session_state.carbon_data = raw_df.copy()
@@ -1062,7 +1062,7 @@ elif page == "减排潜力评估":
                                     )
                                 }
 
-                        for key in ("scenario_details", "scenario_results", "scenario_parameters", "ai_report"):
+                        for key in ("scenario_details", "scenario_results", "scenario_parameters", "policy_grid", "ai_report"):
                             st.session_state.pop(key, None)
                         st.session_state.ml_models = models
                         st.session_state.ml_results = results
@@ -1493,16 +1493,19 @@ elif page == "政策情景模拟":
         combined_label = "综合减排"
         scenario_names = [baseline_label, "能源效率提升", "产业结构优化", combined_label]
 
-        if run_scenario:
-            energy = features.copy()
-            energy["energy_consumption"] *= 1 - energy_reduction / 100
-            industry = features.copy()
+        def apply_policy(energy_drop, industry_drop):
+            adjusted = features.copy()
+            adjusted["energy_consumption"] *= 1 - energy_drop / 100
             original_share = features["secondary_share"]
             scale = 0.01 if original_share.max() <= 1 else 1
-            industry["secondary_share"] = (original_share - industry_reduction * scale).clip(lower=0)
-            industry["tertiary_share"] += original_share - industry["secondary_share"]
-            combined = industry.copy()
-            combined["energy_consumption"] = energy["energy_consumption"]
+            adjusted["secondary_share"] = (original_share - industry_drop * scale).clip(lower=0)
+            adjusted["tertiary_share"] += original_share - adjusted["secondary_share"]
+            return adjusted
+
+        if run_scenario:
+            energy = apply_policy(energy_reduction, 0)
+            industry = apply_policy(0, industry_reduction)
+            combined = apply_policy(energy_reduction, industry_reduction)
 
             detail_frames = []
             with st.spinner("正在计算四种情景……"):
@@ -1585,6 +1588,80 @@ elif page == "政策情景模拟":
                                        file_name="逐年逐省情景明细.csv", mime="text/csv", on_click="ignore")
                 st.caption("图表合计所选省份和年份的测试记录。负减排量表示预测排放增加。"
                            "结果反映给定模型和参数下的条件模拟。")
+
+        st.divider()
+        st.subheader("政策参数压力测试")
+        st.caption("在完整测试样本上比较 42 组政策参数。调整目标后即可重新判定达标，无需重新预测。")
+        energy_col = "能耗降幅（%）"
+        industry_col = "第二产业占比降幅（百分点）"
+        energy_steps = list(range(0, 31, 5))
+        industry_steps = list(range(0, 11, 2))
+
+        if st.button("运行 42 组参数的三模型压力测试"):
+            combinations = [(e, i) for e in energy_steps for i in industry_steps]
+            with st.spinner("正在批量计算各模型的情景预测……"):
+                batch = pd.concat([apply_policy(e, i) for e, i in combinations], ignore_index=True)
+                grid = pd.DataFrame(combinations, columns=[energy_col, industry_col])
+                for name, fitted_model in models.items():
+                    baseline = fitted_model.predict(features).sum()
+                    prediction = fitted_model.predict(batch).reshape(len(combinations), len(features)).sum(axis=1)
+                    rates = (baseline - prediction) / baseline * 100 if baseline > 0 else float("nan")
+                    grid[name] = rates
+                    if baseline > 0:
+                        grid.loc[(grid[energy_col] == 0) & (grid[industry_col] == 0), name] = 0.0
+            st.session_state.policy_grid = grid
+
+        if "policy_grid" in st.session_state:
+            grid = st.session_state.policy_grid.copy()
+            target = st.slider("减排率目标（%）", 0.0, 30.0, value=4.0, step=0.5)
+            grid["模型最低预测减排率（%）"] = grid[model_names].min(axis=1, skipna=False)
+            grid["模型最高预测减排率（%）"] = grid[model_names].max(axis=1, skipna=False)
+            grid["达标模型数"] = (grid[model_names] >= target).sum(axis=1)
+            valid = grid[model_names].notna().all(axis=1)
+            if not valid.all():
+                st.warning("存在基准预测总量非正的模型，相关减排率无法定义。")
+            qualifies = valid & (grid["达标模型数"] == len(model_names))
+            a, b, c = st.columns(3)
+            a.metric("全部模型达标", int(qualifies.sum()))
+            b.metric("部分模型达标", int((valid & grid["达标模型数"].between(1, len(model_names) - 1)).sum()))
+            c.metric("无模型达标", int((valid & (grid["达标模型数"] == 0)).sum()))
+
+            chart_view = st.selectbox("热力图显示", ["达标模型数", "模型最低预测减排率（%）", *model_names])
+            values = grid.pivot(index=industry_col, columns=energy_col, values=chart_view)
+            chart_labels = {"x": energy_col, "y": industry_col,
+                            "color": chart_view if chart_view not in model_names else "预测减排率（%）"}
+            plot = px.imshow(values.to_numpy(), x=energy_steps, y=industry_steps, origin="lower",
+                             labels=chart_labels, text_auto=".0f" if chart_view == "达标模型数" else ".1f",
+                             aspect="auto", color_continuous_scale="Teal")
+            if chart_view == "达标模型数":
+                plot.update_coloraxes(cmin=0, cmax=len(model_names), colorbar_dtick=1)
+            plot.update_xaxes(tickmode="array", tickvals=energy_steps)
+            plot.update_yaxes(tickmode="array", tickvals=industry_steps)
+            st.plotly_chart(plot, width="stretch")
+
+            st.markdown("**复核一个参数组合**")
+            a, b = st.columns(2)
+            chosen_energy = a.selectbox("复核能耗降幅（%）", energy_steps, index=2)
+            chosen_industry = b.selectbox("复核第二产业占比降幅（百分点）", industry_steps, index=1)
+            cell = grid.loc[(grid[energy_col] == chosen_energy) & (grid[industry_col] == chosen_industry)].iloc[0]
+            check = pd.DataFrame({"模型": model_names,
+                                  "预测减排率（%）": [cell[name] for name in model_names]})
+            check["达到目标"] = check["预测减排率（%）"].map(
+                lambda rate: "无法计算" if pd.isna(rate) else ("达到" if rate >= target else "未达到")
+            )
+            st.dataframe(check.round(3), hide_index=True, width="stretch")
+
+            with st.expander("查看全部模型达标的参数组合"):
+                choices = grid.loc[qualifies, [energy_col, industry_col, *model_names,
+                                              "模型最低预测减排率（%）"]]
+                if choices.empty:
+                    st.info("当前目标下，网格内没有全部模型达标的组合。")
+                else:
+                    st.dataframe(choices.round(3), hide_index=True, width="stretch")
+            grid["减排率目标（%）"] = target
+            st.download_button("下载压力测试 CSV", grid.to_csv(index=False).encode("utf-8-sig"),
+                               file_name="政策参数压力测试.csv", mime="text/csv", on_click="ignore")
+            st.caption("达标依据是各模型在同一组测试样本上的预测减排率。模型间一致性用于检查结论对模型选择的敏感性。")
 # =========================
 # 9. AI智能报告
 # =========================
