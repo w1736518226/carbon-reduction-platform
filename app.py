@@ -471,7 +471,15 @@ elif page == "数据管理":
                 if missing_columns:
                     st.error(f"缺少必要字段：{missing_columns}")
                 else:
-                    st.session_state.carbon_data = raw_df.copy()
+                    current_data = st.session_state.carbon_data
+                    if current_data is None or not current_data.equals(raw_df):
+                        for key in (
+                            "ml_models", "ml_results", "ml_predictions", "ml_test", "ml_features",
+                            "ml_train_features", "ml_test_features", "rolling_results", "shap_importance",
+                            "scenario_details", "scenario_results", "scenario_parameters", "ai_report",
+                        ):
+                            st.session_state.pop(key, None)
+                        st.session_state.carbon_data = raw_df.copy()
                     st.success("自定义数据导入成功！")
 
             except Exception as e:
@@ -1054,6 +1062,8 @@ elif page == "减排潜力评估":
                                     )
                                 }
 
+                        for key in ("scenario_details", "scenario_results", "scenario_parameters", "ai_report"):
+                            st.session_state.pop(key, None)
                         st.session_state.ml_models = models
                         st.session_state.ml_results = results
                         st.session_state.ml_predictions = predictions
@@ -1433,214 +1443,148 @@ elif page == "政策情景模拟":
     import plotly.express as px
 
     st.header("政策情景模拟")
-    st.write("通过调整产业结构和能源消费参数，模拟不同政策情景下的碳排放变化。")
-
-    # 检查模型是否已经训练
-    if "ml_models" not in st.session_state or "ml_test_features" not in st.session_state:
-        st.warning("请先完成模型训练，再开展政策情景模拟。")
-
+    st.write("调整能源消费与产业占比，比较不同政策情景下的预测结果。")
+    models = st.session_state.get("ml_models")
+    if not models:
+        st.info("请先进入「减排潜力评估」，完成三个模型的训练。")
     else:
-        X_test = st.session_state.ml_test_features
-
-        # 选择预测模型
-        model_name = st.selectbox(
-            "选择模拟所使用的模型",
-            list(st.session_state.ml_models.keys()),
-            index=1
-        )
-
-        model = st.session_state.ml_models[model_name]
-
-        st.divider()
-        st.subheader("一、政策参数设置")
-
-        # 能源消费量下降幅度
-        energy_reduction = st.slider(
-            "能源消费量下降幅度（%）",
-            min_value=0,
-            max_value=30,
-            value=10,
-            step=1
-        )
-
-        # 第二产业占比下降幅度
-        industry_reduction = st.slider(
-            "第二产业占比下降幅度（百分点）",
-            min_value=0,
-            max_value=10,
-            value=2,
-            step=1
-        )
-
-        st.divider()
-        st.subheader("二、政策情景模拟")
-
-        if st.button("开始模拟", type="primary"):
-
-            # 基准情景：保持原有特征不变
-            X_baseline = X_test.copy()
-
-            # 能源效率提升情景
-            X_energy = X_test.copy()
-
-            if "energy_consumption" in X_energy.columns:
-                X_energy["energy_consumption"] *= (
-                    1 - energy_reduction / 100
+        features = st.session_state.ml_test_features
+        observations = st.session_state.ml_test[["province", "year"]].reset_index(drop=True)
+        years = observations["year"].sort_values().unique()
+        st.caption(f"测试样本为 {years[0]}—{years[-1]} 年的 {len(observations)} 条省级年度记录。")
+        previous = st.session_state.get("scenario_parameters", {})
+        model_names = list(models)
+        default_model = previous.get("使用模型", "随机森林")
+        presets = {
+            "自定义": None,
+            "零调整校验": (0, 0),
+            "课程默认参数": (10, 2),
+            "较高调整幅度": (20, 5),
+        }
+        preset = st.selectbox("参数预设", list(presets))
+        preset_values = presets[preset]
+        st.caption("预设用于比较模型在不同参数下的响应。")
+        with st.form("policy_inputs"):
+            model_name = st.selectbox(
+                "选择模拟所使用的模型", model_names,
+                index=model_names.index(default_model) if default_model in model_names else 0,
+            )
+            if preset_values is None:
+                c1, c2 = st.columns(2)
+                energy_reduction = c1.slider(
+                    "能源消费量下降幅度（%）", 0, 30,
+                    value=previous.get("能源消费量下降幅度", 10), key="policy_energy",
                 )
-
-            # 产业结构优化情景
-            X_industry = X_test.copy()
-
-            if "secondary_share" in X_industry.columns:
-                # 兼容占比采用0-1或0-100两种口径
-                scale = (
-                    0.01
-                    if X_industry["secondary_share"].max() <= 1
-                    else 1
+                industry_reduction = c2.slider(
+                    "第二产业占比下降幅度（百分点）", 0, 10,
+                    value=previous.get("第二产业占比下降幅度", 2), key="policy_industry",
                 )
+            else:
+                energy_reduction, industry_reduction = preset_values
+                st.write(f"本预设将能源消费量下调 **{energy_reduction}%**，"
+                         f"第二产业占比下调 **{industry_reduction} 个百分点**。")
+            compare_models = st.checkbox(
+                "同时比较三个模型的模拟结果",
+                value=previous.get("对比模型", False),
+            )
+            run_scenario = st.form_submit_button("开始模拟", type="primary")
 
-                change = industry_reduction * scale
+        baseline_label = "基准情景"
+        combined_label = "综合减排"
+        scenario_names = [baseline_label, "能源效率提升", "产业结构优化", combined_label]
 
-                actual_change = X_industry["secondary_share"].clip(
-                    lower=change
-                )
+        if run_scenario:
+            energy = features.copy()
+            energy["energy_consumption"] *= 1 - energy_reduction / 100
+            industry = features.copy()
+            original_share = features["secondary_share"]
+            scale = 0.01 if original_share.max() <= 1 else 1
+            industry["secondary_share"] = (original_share - industry_reduction * scale).clip(lower=0)
+            industry["tertiary_share"] += original_share - industry["secondary_share"]
+            combined = industry.copy()
+            combined["energy_consumption"] = energy["energy_consumption"]
 
-                actual_change = (
-                    X_industry["secondary_share"]
-                    - actual_change
-                )
-
-                X_industry["secondary_share"] = actual_change
-
-                # 第二产业下降部分转移至第三产业
-                if "tertiary_share" in X_industry.columns:
-                    X_industry["tertiary_share"] += (
-                        X_test["secondary_share"]
-                        - actual_change
-                    )
-
-            # 综合减排情景
-            X_combined = X_test.copy()
-
-            if "energy_consumption" in X_combined.columns:
-                X_combined["energy_consumption"] *= (
-                    1 - energy_reduction / 100
-                )
-
-            if "secondary_share" in X_combined.columns:
-                scale = (
-                    0.01
-                    if X_combined["secondary_share"].max() <= 1
-                    else 1
-                )
-
-                change = industry_reduction * scale
-
-                old_share = X_combined["secondary_share"].copy()
-
-                X_combined["secondary_share"] = (
-                    old_share - change
-                ).clip(lower=0)
-
-                if "tertiary_share" in X_combined.columns:
-                    X_combined["tertiary_share"] += (
-                        old_share - X_combined["secondary_share"]
-                    )
-
-            # 预测不同情景下的碳排放
-            baseline_pred = model.predict(X_baseline)
-            energy_pred = model.predict(X_energy)
-            industry_pred = model.predict(X_industry)
-            combined_pred = model.predict(X_combined)
-
-            # 计算各情景的平均预测值
-            baseline_mean = baseline_pred.mean()
-            energy_mean = energy_pred.mean()
-            industry_mean = industry_pred.mean()
-            combined_mean = combined_pred.mean()
-
-            # 计算减排量和减排率
-            scenario_results = pd.DataFrame({
-                "政策情景": [
-                    "基准情景",
-                    "能源效率提升",
-                    "产业结构优化",
-                    "综合减排"
-                ],
-                "平均预测碳排放量": [
-                    baseline_mean,
-                    energy_mean,
-                    industry_mean,
-                    combined_mean
-                ]
+            detail_frames = []
+            with st.spinner("正在计算四种情景……"):
+                for name in model_names if compare_models else [model_name]:
+                    detail = observations.copy()
+                    detail.columns = ["省份", "年份"]
+                    detail["模型"] = name
+                    for scenario, inputs in zip(scenario_names, [features, energy, industry, combined]):
+                        detail[scenario] = models[name].predict(inputs)
+                    detail_frames.append(detail)
+            details = pd.concat(detail_frames, ignore_index=True)
+            means = details.loc[details["模型"] == model_name, scenario_names].mean()
+            reduction = means[baseline_label] - means
+            rate = reduction / means[baseline_label] * 100 if means[baseline_label] != 0 else reduction * 0
+            st.session_state.scenario_details = details
+            st.session_state.scenario_results = pd.DataFrame({
+                "政策情景": scenario_names,
+                "平均预测碳排放量": means.to_numpy(),
+                "相对基准情景减排量": reduction.to_numpy(),
+                "减排率（%）": rate.to_numpy(),
             })
-
-            scenario_results["相对基准情景减排量"] = (
-                baseline_mean
-                - scenario_results["平均预测碳排放量"]
-            )
-
-            scenario_results["减排率（%）"] = (
-                scenario_results["相对基准情景减排量"]
-                / baseline_mean * 100
-                if baseline_mean != 0
-                else 0
-            )
-            # 保存政策模拟结果，供AI报告模块调用
-            st.session_state.scenario_results = scenario_results.copy()
-
-            # 保存本次政策模拟参数
             st.session_state.scenario_parameters = {
                 "能源消费量下降幅度": energy_reduction,
                 "第二产业占比下降幅度": industry_reduction,
-                "使用模型": model_name
+                "使用模型": model_name,
+                "对比模型": compare_models,
             }
+            st.session_state.pop("ai_report", None)
             st.success("政策情景模拟完成！")
 
-            st.subheader("三、模拟结果")
-
-            col1, col2, col3 = st.columns(3)
-
-            col1.metric(
-                "基准情景预测值",
-                f"{baseline_mean:,.2f}"
-            )
-
-            col2.metric(
-                "综合减排预测值",
-                f"{combined_mean:,.2f}"
-            )
-
-            col3.metric(
-                "综合减排率",
-                f"{(baseline_mean - combined_mean) / baseline_mean * 100:.2f}%"
-                if baseline_mean != 0 else "0.00%"
-            )
-
-            st.dataframe(
-                scenario_results.round(4),
-                use_container_width=True,
-                hide_index=True
-            )
-
-            # 绘制情景对比图
-            fig = px.bar(
-                scenario_results,
-                x="政策情景",
-                y="平均预测碳排放量",
-                color="政策情景",
-                title="不同政策情景下的碳排放预测结果"
-            )
-
-            st.plotly_chart(
-                fig,
-                use_container_width=True
-            )
-
-            st.info(
-                "说明：以上结果是基于机器学习模型的条件情景模拟，"
-                "反映给定参数调整下的预测变化，不等同于政策实施的因果效应。"
-            )
+        if "scenario_details" in st.session_state:
+            parameters = st.session_state.scenario_parameters
+            details = st.session_state.scenario_details
+            st.subheader("模拟结果")
+            st.caption(f"上次计算：{parameters['使用模型']}，能耗下调 {parameters['能源消费量下降幅度']}%，"
+                       f"第二产业占比下调 {parameters['第二产业占比下降幅度']} 个百分点。"
+                       "调整参数后点击开始模拟更新结果。")
+            f1, f2 = st.columns(2)
+            selected_years = f1.multiselect("筛选年份", sorted(details["年份"].unique()), placeholder="全部年份")
+            provinces = f2.multiselect("筛选省份", sorted(details["省份"].unique()), placeholder="全部省份")
+            filtered = details[
+                details["年份"].isin(selected_years or details["年份"].unique())
+                & details["省份"].isin(provinces or details["省份"].unique())
+            ]
+            if filtered.empty:
+                st.warning("所选年份和省份没有共同的测试记录。")
+            else:
+                primary = filtered[filtered["模型"] == parameters["使用模型"]]
+                totals = primary[scenario_names].sum()
+                delta = totals[baseline_label] - totals[combined_label]
+                pct = f"{delta / totals[baseline_label]:.2%}" if totals[baseline_label] != 0 else "—"
+                a, b, c = st.columns(3)
+                a.metric("基准预测总量（万吨）", f"{totals[baseline_label]:,.2f}")
+                b.metric("综合情景减排量（万吨）", f"{delta:,.2f}")
+                c.metric("综合情景减排率", pct)
+                overview, regional, records = st.tabs(["情景与模型对比", "省际差异", "逐年逐省明细"])
+                with overview:
+                    by_model = filtered.groupby("模型", sort=False)[scenario_names].sum()
+                    comparison = by_model.reset_index().melt(
+                        id_vars="模型", var_name="政策情景", value_name="预测排放总量（万吨）"
+                    )
+                    comparison["减排量（万吨）"] = comparison["模型"].map(by_model[baseline_label]) - comparison["预测排放总量（万吨）"]
+                    bases = comparison["模型"].map(by_model[baseline_label])
+                    comparison["减排率（%）"] = 100 * comparison["减排量（万吨）"] / bases.where(bases != 0)
+                    st.plotly_chart(px.bar(comparison, x="政策情景", y="减排量（万吨）", color="模型",
+                                           barmode="group"), width="stretch")
+                    st.dataframe(comparison.round(4), hide_index=True, width="stretch")
+                    st.download_button("下载情景对比 CSV", comparison.to_csv(index=False).encode("utf-8-sig"),
+                                       file_name="情景与模型对比.csv", mime="text/csv", on_click="ignore")
+                with regional:
+                    scenario = st.selectbox("选择省际分析情景", scenario_names[1:], index=2)
+                    regions = primary.groupby("省份")[[baseline_label, scenario]].sum()
+                    regions["减排量（万吨）"] = regions[baseline_label] - regions[scenario]
+                    regions = regions.sort_values("减排量（万吨）", ascending=False).reset_index()
+                    st.plotly_chart(px.bar(regions, x="省份", y="减排量（万吨）"), width="stretch")
+                    st.dataframe(regions.round(4), hide_index=True, width="stretch")
+                with records:
+                    st.dataframe(filtered.round(4), hide_index=True, width="stretch")
+                    st.download_button("下载筛选明细 CSV", filtered.to_csv(index=False).encode("utf-8-sig"),
+                                       file_name="逐年逐省情景明细.csv", mime="text/csv", on_click="ignore")
+                st.caption("图表合计所选省份和年份的测试记录。负减排量表示预测排放增加。"
+                           "结果反映给定模型和参数下的条件模拟。")
 # =========================
 # 9. AI智能报告
 # =========================
