@@ -1,3 +1,5 @@
+from pathlib import Path
+
 import streamlit as st
 # =========================
 # 1. 页面基础设置
@@ -12,19 +14,29 @@ PROVINCES = [
     "北京", "天津", "河北", "上海", "江苏",
     "浙江", "福建", "山东", "广东", "海南"
 ]
+HERO_IMAGE = Path(__file__).parent / "assets" / "coastal-wind.jpg"
+NAV_ICONS = {
+    "系统首页": "🏠",
+    "数据管理": "🗂️",
+    "碳排放分析": "📈",
+    "减排潜力评估": "🔍",
+    "政策情景模拟": "🎚️",
+    "AI智能报告": "📝",
+}
 
 # =========================
 # 2. 标题与导航
 # =========================
-st.sidebar.subheader("碳减排智能平台")
+st.sidebar.subheader("🌱 碳减排智能平台")
 st.sidebar.caption("东部地区 · 能源与产业情景分析")
 page = st.sidebar.radio(
     "系统功能导航",
-    ["系统首页", "数据管理", "碳排放分析", "减排潜力评估", "政策情景模拟", "AI智能报告"],
+    list(NAV_ICONS),
+    format_func=lambda name: f"{NAV_ICONS[name]}  {name}",
     key="main_navigation",
 )
 st.sidebar.divider()
-with st.sidebar.expander("研究范围 · 东部十地"):
+with st.sidebar.expander("研究范围 · 东部十地", icon=":material/map:"):
     st.write("、".join(PROVINCES))
 
 
@@ -58,15 +70,19 @@ column_mapping = {
 if page == "系统首页":
 
     with st.container(border=True):
-        st.caption("中国东部地区 · 省级年度数据")
-        st.title("东部地区碳减排智能决策平台")
-        st.write("查看区域排放趋势，比较三个预测模型，并检验不同政策参数能否达到减排目标。")
-        st.button(
-            "打开数据管理" if df is None else "查看碳排放分析",
-            type="primary",
-            on_click=navigate,
-            args=("数据管理" if df is None else "碳排放分析",),
-        )
+        intro, visual = st.columns([5, 4], gap="large", vertical_alignment="center")
+        with intro:
+            st.caption("中国东部地区 · 省级年度数据")
+            st.title("东部地区碳减排智能决策平台")
+            st.write("查看区域排放趋势，比较三个预测模型，并检验不同政策参数能否达到减排目标。")
+            st.button(
+                "打开数据管理" if df is None else "查看碳排放分析",
+                type="primary",
+                icon=":material/arrow_forward:",
+                on_click=navigate,
+                args=("数据管理" if df is None else "碳排放分析",),
+            )
+        visual.image(str(HERO_IMAGE), width="stretch")
 
     if df is not None:
         first_year, last_year = df["year"].min(), df["year"].max()
@@ -96,7 +112,7 @@ if page == "系统首页":
         ("政策情景模拟", "调整政策参数，比较模型并检查达标组合。"),
     ]):
         with column.container(border=True, height="stretch"):
-            st.markdown(f"**{label}**")
+            st.markdown(f"**{NAV_ICONS[label]} {label}**")
             st.write(description)
             st.button(f"进入{label}", on_click=navigate, args=(label,), width="stretch")
 
@@ -114,8 +130,6 @@ elif page == "数据管理":
         st.session_state.carbon_data = None
 
     # 项目内置 Excel 数据路径
-    from pathlib import Path
-
     DATA_PATH = Path(__file__).parent / "data" / "east_china_carbon_data.xlsx"
 
     # 1. 自动加载网站内置数据
@@ -1151,34 +1165,33 @@ elif page == "政策情景模拟":
     import pandas as pd
     import plotly.express as px
 
-    st.header("政策情景模拟")
-    st.write("调整能源消费与产业占比，比较不同政策情景下的预测结果。")
     models = st.session_state.get("ml_models")
+    with st.container(border=True):
+        intro, visual = st.columns([4, 3], gap="large", vertical_alignment="center")
+        with intro:
+            st.header("🎚️ 政策情景模拟")
+            st.write("调整能源消费与产业占比，比较不同政策情景下的预测结果。")
+            if models:
+                observations = st.session_state.ml_test[["province", "year"]].reset_index(drop=True)
+                years = observations["year"].sort_values().unique()
+                st.caption(f"测试范围：{years[0]}—{years[-1]} 年 · {len(observations)} 条省级年度记录")
+        visual.image(str(HERO_IMAGE), width="stretch")
     if not models:
         st.info("请先进入「减排潜力评估」，完成三个模型的训练。")
+        st.button("前往减排潜力评估", on_click=navigate, args=("减排潜力评估",))
     else:
         features = st.session_state.ml_test_features
-        observations = st.session_state.ml_test[["province", "year"]].reset_index(drop=True)
-        years = observations["year"].sort_values().unique()
-        st.caption(f"测试样本为 {years[0]}—{years[-1]} 年的 {len(observations)} 条省级年度记录。")
         previous = st.session_state.get("scenario_parameters", {})
         model_names = list(models)
         default_model = previous.get("使用模型", "随机森林")
-        presets = {
-            "自定义": None,
-            "零调整校验": (0, 0),
-            "课程默认参数": (10, 2),
-            "较高调整幅度": (20, 5),
-        }
-        preset = st.selectbox("参数预设", list(presets))
-        preset_values = presets[preset]
-        st.caption("预设用于比较模型在不同参数下的响应。")
+        st.subheader("设置模拟参数")
+        preset = st.selectbox("参数预设", ["自定义", "零调整校验"])
         with st.form("policy_inputs"):
             model_name = st.selectbox(
                 "选择模拟所使用的模型", model_names,
                 index=model_names.index(default_model) if default_model in model_names else 0,
             )
-            if preset_values is None:
+            if preset == "自定义":
                 c1, c2 = st.columns(2)
                 energy_reduction = c1.slider(
                     "能源消费量下降幅度（%）", 0, 30,
@@ -1189,14 +1202,13 @@ elif page == "政策情景模拟":
                     value=previous.get("第二产业占比下降幅度", 2), key="policy_industry",
                 )
             else:
-                energy_reduction, industry_reduction = preset_values
-                st.write(f"本预设将能源消费量下调 **{energy_reduction}%**，"
-                         f"第二产业占比下调 **{industry_reduction} 个百分点**。")
+                energy_reduction, industry_reduction = 0, 0
+                st.info("两项参数均为零。可用这组设置校验各情景的预测是否与基准一致。")
             compare_models = st.checkbox(
                 "同时比较三个模型的模拟结果",
                 value=previous.get("对比模型", False),
             )
-            run_scenario = st.form_submit_button("开始模拟", type="primary")
+            run_scenario = st.form_submit_button("开始模拟", type="primary", icon=":material/play_arrow:")
 
         baseline_label = "基准情景"
         combined_label = "综合减排"
