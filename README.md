@@ -1,5 +1,7 @@
 # 基于机器学习的中国东部地区碳减排潜力评估与政策情景模拟研究
 
+[打开公开课程成果页](https://w1736518226.github.io/carbon-reduction-platform/) · [打开完整交互应用](https://urlsqpkbhzcvau3fablpdc.streamlit.app/?embed=true)
+
 本项目提供省级碳排放数据分析、机器学习预测、SHAP 特征解释和政策情景模拟。课程成果页支持按地区交互查看历史排放和碳强度，完整应用通过 Streamlit 运行。
 
 ## 源文件与制作说明
