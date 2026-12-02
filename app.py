@@ -73,7 +73,7 @@ if page == "系统首页":
         intro, visual = st.columns([5, 4], gap="large", vertical_alignment="center")
         with intro:
             st.caption("中国东部地区 · 省级年度数据")
-            st.title("东部地区碳减排智能决策平台")
+            st.title("东部地区  \n碳减排智能决策平台")
             st.write("查看区域排放趋势，比较三个预测模型，并检验不同政策参数能否达到减排目标。")
             st.button(
                 "打开数据管理" if df is None else "查看碳排放分析",
