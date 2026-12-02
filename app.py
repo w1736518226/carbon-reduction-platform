@@ -13,301 +13,24 @@ PROVINCES = [
     "浙江", "福建", "山东", "广东", "海南"
 ]
 
-st.markdown("""
-<style>
-:root {
-    --navy: #173B57;
-    --navy-deep: #102A43;
-    --blue: #2878D0;
-    --blue-hover: #1F65B5;
-    --blue-soft: #EAF3FC;
-    --page: #F4F7FB;
-    --surface: #FFFFFF;
-    --ink: #26384B;
-    --muted: #718096;
-    --line: #E2EAF2;
-    --shadow: 0 5px 18px rgba(24, 50, 76, 0.055);
-}
-
-/* 基础字体与背景 */
-html, body, [class*="css"] {
-    font-family: "Microsoft YaHei", "PingFang SC", "Segoe UI", sans-serif;
-}
-.stApp, [data-testid="stAppViewContainer"] {
-    background: var(--page);
-    color: var(--ink);
-}
-[data-testid="stHeader"] {
-    background: rgba(244,247,251,0.96);
-}
-.block-container {
-    max-width: 1460px;
-    padding: 2rem 2.25rem 3.2rem;
-}
-
-/* 标题与正文层级 */
-h1, h2, h3 {
-    color: var(--navy-deep) !important;
-    letter-spacing: -0.35px;
-}
-h1 {
-    font-size: 2rem !important;
-    font-weight: 800 !important;
-    line-height: 1.35 !important;
-}
-h2 {
-    font-size: 1.48rem !important;
-    font-weight: 750 !important;
-}
-h3 {
-    font-size: 1.16rem !important;
-    font-weight: 700 !important;
-}
-p, li, label {
-    color: var(--ink);
-    line-height: 1.72;
-}
-[data-testid="stCaptionContainer"] {
-    color: var(--muted) !important;
-    font-size: 0.9rem;
-}
-
-/* 侧边栏底色与品牌区 */
-[data-testid="stSidebar"] {
-    background: linear-gradient(165deg, #173F5E 0%, #102F49 55%, #0D263C 100%);
-    border-right: 1px solid rgba(255,255,255,0.08);
-}
-[data-testid="stSidebar"] > div:first-child {
-    background: transparent;
-}
-[data-testid="stSidebar"] h1,
-[data-testid="stSidebar"] h2,
-[data-testid="stSidebar"] h3,
-[data-testid="stSidebar"] p,
-[data-testid="stSidebar"] label,
-[data-testid="stSidebar"] [data-testid="stMarkdownContainer"] {
-    color: #F5F9FD !important;
-}
-[data-testid="stSidebar"] [data-testid="stCaptionContainer"] {
-    color: #C6D7E7 !important;
-}
-[data-testid="stSidebar"] hr {
-    border-color: rgba(222,237,250,0.22) !important;
-    margin: 1.2rem 0;
-}
-
-/* 侧边栏导航：更清晰的选中与悬停状态 */
-[data-testid="stSidebar"] [data-testid="stRadio"] label {
-    color: #EAF2F9 !important;
-    font-size: 0.95rem;
-    font-weight: 600;
-}
-[data-testid="stSidebar"] [data-testid="stRadio"] [role="radiogroup"] {
-    gap: 7px;
-}
-[data-testid="stSidebar"] [data-testid="stRadio"] [role="radio"] {
-    border-radius: 10px;
-    padding: 8px 10px;
-    background: rgba(255,255,255,0.045);
-    border: 1px solid rgba(255,255,255,0.075);
-}
-[data-testid="stSidebar"] [data-testid="stRadio"] [role="radio"]:hover {
-    background: rgba(255,255,255,0.13);
-    border-color: rgba(255,255,255,0.22);
-}
-
-/* 主区域指标卡片 */
-[data-testid="stMetric"] {
-    background: var(--surface);
-    border: 1px solid var(--line);
-    border-radius: 15px;
-    padding: 18px 20px;
-    min-height: 112px;
-    box-shadow: var(--shadow);
-}
-[data-testid="stMetricLabel"] {
-    color: var(--muted) !important;
-    font-weight: 650;
-    font-size: 0.9rem;
-}
-[data-testid="stMetricValue"] {
-    color: var(--navy-deep) !important;
-    font-size: 1.8rem;
-    font-weight: 780;
-}
-[data-testid="stMetricDelta"] {
-    font-weight: 600;
-}
-
-/* 主按钮与下载按钮 */
-.stButton > button, .stDownloadButton > button {
-    border-radius: 10px;
-    min-height: 2.65rem;
-    padding: 0.45rem 1rem;
-    font-weight: 650;
-    transition: all 0.18s ease;
-}
-.stButton > button[kind="primary"] {
-    background: linear-gradient(135deg, #3285D8 0%, #2168B8 100%);
-    color: #FFFFFF !important;
-    border: 0;
-    box-shadow: 0 3px 10px rgba(40,120,208,0.18);
-}
-.stButton > button[kind="primary"]:hover {
-    background: linear-gradient(135deg, #2876C8 0%, #1B579D 100%);
-    transform: translateY(-1px);
-    box-shadow: 0 6px 15px rgba(40,120,208,0.24);
-}
-.stDownloadButton > button {
-    background: #FFFFFF;
-    color: #1F65B5 !important;
-    border: 1px solid #BCD2E8;
-}
-.stDownloadButton > button:hover {
-    background: var(--blue-soft);
-    border-color: var(--blue);
-}
-
-/* 输入框、下拉菜单、文本框 */
-[data-baseweb="input"] > div,
-[data-baseweb="select"] > div,
-[data-baseweb="textarea"] > div {
-    border-radius: 9px;
-    border-color: #CBD7E3;
-    background: #FFFFFF;
-}
-[data-baseweb="input"] input,
-[data-baseweb="textarea"] textarea {
-    color: var(--ink);
-}
-[data-baseweb="input"] > div:focus-within,
-[data-baseweb="textarea"] > div:focus-within {
-    border-color: var(--blue);
-    box-shadow: 0 0 0 1px var(--blue);
-}
-
-/* 表格、提示框、展开面板 */
-[data-testid="stDataFrame"], [data-testid="stTable"] {
-    background: #FFFFFF;
-    border: 1px solid var(--line);
-    border-radius: 12px;
-    overflow: hidden;
-}
-[data-testid="stAlert"] {
-    border-radius: 11px;
-}
-[data-testid="stExpander"] {
-    background: #FFFFFF;
-    border: 1px solid var(--line);
-    border-radius: 12px;
-    overflow: hidden;
-    box-shadow: 0 2px 8px rgba(24,50,76,0.025);
-}
-[data-testid="stExpander"] summary {
-    font-weight: 650;
-}
-
-/* 图表容器与文件上传区 */
-[data-testid="stPlotlyChart"], [data-testid="stPyplot"] {
-    background: #FFFFFF;
-    border: 1px solid var(--line);
-    border-radius: 14px;
-    padding: 8px;
-    box-shadow: 0 4px 15px rgba(24,50,76,0.04);
-}
-[data-testid="stFileUploader"] {
-    background: #FFFFFF;
-    border: 1px dashed #AFC5DA;
-    border-radius: 12px;
-    padding: 10px;
-}
-
-/* 分隔线与页脚 */
-hr {
-    border-color: var(--line);
-    margin: 1.35rem 0;
-}
-footer { visibility: hidden; }
-
-/* 小屏幕适配 */
-@media (max-width: 768px) {
-    .block-container {
-        padding: 1.15rem 1rem 2rem;
-    }
-    h1 { font-size: 1.55rem !important; }
-    [data-testid="stMetric"] {
-        padding: 14px;
-        min-height: 96px;
-    }
-}
-</style>
-""", unsafe_allow_html=True)
-
 # =========================
 # 2. 标题与导航
 # =========================
-st.sidebar.title("🌱 碳减排智能平台")
-st.sidebar.caption("区域碳减排潜力评估与政策模拟")
-
+st.sidebar.subheader("碳减排智能平台")
+st.sidebar.caption("东部地区 · 能源与产业情景分析")
 page = st.sidebar.radio(
     "系统功能导航",
-    [
-        "系统首页",
-        "数据管理",
-        "碳排放分析",
-        "减排潜力评估",
-        "政策情景模拟",
-        "AI智能报告"
-    ]
+    ["系统首页", "数据管理", "碳排放分析", "减排潜力评估", "政策情景模拟", "AI智能报告"],
+    key="main_navigation",
 )
-
 st.sidebar.divider()
-st.sidebar.markdown("**研究区域**")
+with st.sidebar.expander("研究范围 · 东部十地"):
+    st.write("、".join(PROVINCES))
 
-# 使用自定义HTML卡片，明确指定文字与背景颜色，避免浅色背景白字
-st.sidebar.markdown(
-    """
-    <div style="
-        background: linear-gradient(135deg, #244F70 0%, #1C405D 100%);
-        border: 1px solid rgba(219, 234, 254, 0.28);
-        border-left: 4px solid #69B7FF;
-        border-radius: 12px;
-        padding: 14px 15px;
-        margin: 6px 0 12px 0;
-        box-shadow: 0 5px 16px rgba(3, 15, 28, 0.16);
-    ">
-        <div style="
-            color: #FFFFFF;
-            font-size: 16px;
-            font-weight: 700;
-            line-height: 1.5;
-            letter-spacing: 0.2px;
-        ">东部地区 · 10个省级地区</div>
-        <div style="
-            color: #DCEBFA;
-            font-size: 12px;
-            margin-top: 4px;
-            line-height: 1.5;
-        ">研究范围</div>
-    </div>
-    """,
-    unsafe_allow_html=True
-)
 
-st.sidebar.markdown(
-    """
-    <div style="
-        color: #F0F6FC;
-        font-size: 14px;
-        line-height: 2.0;
-        letter-spacing: 0.2px;
-        padding: 2px 2px 8px 2px;
-    ">
-        北京、天津、河北、上海、江苏、浙江、福建、山东、广东、海南
-    </div>
-    """,
-    unsafe_allow_html=True
-)
+def navigate(destination):
+    st.session_state.main_navigation = destination
+
 
 # =========================
 # 3. 数据处理
@@ -334,64 +57,48 @@ column_mapping = {
 # =========================
 if page == "系统首页":
 
-    st.title("🌱 东部地区碳减排智能决策平台")
-    st.caption(
-        "REGIONAL CARBON REDUCTION INTELLIGENCE PLATFORM"
-    )
-
-    st.markdown(
-        "基于机器学习与数据分析的区域碳排放预测、"
-        "减排潜力评估及政策情景模拟系统。"
-    )
-
-    st.divider()
+    with st.container(border=True):
+        st.caption("中国东部地区 · 省级年度数据")
+        st.title("东部地区碳减排智能决策平台")
+        st.write("查看区域排放趋势，比较三个预测模型，并检验不同政策参数能否达到减排目标。")
+        st.button(
+            "打开数据管理" if df is None else "查看碳排放分析",
+            type="primary",
+            on_click=navigate,
+            args=("数据管理" if df is None else "碳排放分析",),
+        )
 
     if df is not None:
-        st.success("已加载研究数据")
-
-        col1, col2, col3, col4 = st.columns(4)
-
-        col1.metric("研究地区", "10个")
-        col2.metric("数据年份", f"{df['year'].min()}—{df['year'].max()}"
-                    if "year" in df.columns else "待完善")
-        col3.metric("样本数量", f"{len(df)}")
-        col4.metric("数据状态", "已导入")
-
-        if "emissions" in df.columns:
-            import plotly.express as px
-
-            st.subheader("碳排放总体趋势")
-
-            trend = df.groupby("year")["emissions"].sum().reset_index()
-
-            fig = px.line(
-                trend,
-                x="year",
-                y="emissions",
-                markers=True,
-                title="东部地区碳排放总量变化趋势"
-            )
-            st.plotly_chart(fig, use_container_width=True)
-
-    else:
-        st.info("当前尚未导入真实研究数据。请先进入「数据管理」模块上传数据。")
-
+        first_year, last_year = df["year"].min(), df["year"].max()
         col1, col2, col3 = st.columns(3)
-        col1.metric("研究地区", "10个")
-        col2.metric("研究对象", "碳排放")
-        col3.metric("核心功能", "政策模拟")
+        col1.metric("覆盖地区", f"{df['province'].nunique()} 个", border=True)
+        col2.metric("数据年份", f"{first_year}—{last_year}", border=True)
+        col3.metric("样本数量", f"{len(df)} 条", border=True)
 
-        st.subheader("系统功能")
-        a, b, c = st.columns(3)
+    if df is not None and "emissions" in df.columns:
+        import plotly.express as px
 
-        a.markdown("### 📊 碳排放分析")
-        a.write("分析东部地区碳排放变化趋势及省际差异。")
+        with st.container(border=True):
+            st.subheader("碳排放总体趋势")
+            trend = df.groupby("year", as_index=False)["emissions"].sum()
+            chart = px.area(
+                trend, x="year", y="emissions", markers=True,
+                labels={"year": "年份", "emissions": "排放量（万吨 CO₂）"},
+            )
+            chart.update_traces(line_color="#087F73", fillcolor="rgba(8,127,115,0.12)")
+            chart.update_layout(height=340, margin=dict(l=12, r=12, t=14, b=12))
+            st.plotly_chart(chart, width="stretch")
 
-        b.markdown("### 🤖 智能评估")
-        b.write("利用机器学习方法识别碳排放影响因素。")
-
-        c.markdown("### 🎯 政策模拟")
-        c.write("比较不同低碳政策情景下的模型预测结果。")
+    st.subheader("继续分析")
+    for column, (label, description) in zip(st.columns(3), [
+        ("碳排放分析", "按地区与年份对比排放总量和碳强度。"),
+        ("减排潜力评估", "比较模型误差、滚动验证和 SHAP 贡献。"),
+        ("政策情景模拟", "调整政策参数，比较模型并检查达标组合。"),
+    ]):
+        with column.container(border=True, height="stretch"):
+            st.markdown(f"**{label}**")
+            st.write(description)
+            st.button(f"进入{label}", on_click=navigate, args=(label,), width="stretch")
 
 # =========================
 # 5. 数据管理
@@ -1560,9 +1267,9 @@ elif page == "政策情景模拟":
                 delta = totals[baseline_label] - totals[combined_label]
                 pct = f"{delta / totals[baseline_label]:.2%}" if totals[baseline_label] != 0 else "—"
                 a, b, c = st.columns(3)
-                a.metric("基准预测总量（万吨）", f"{totals[baseline_label]:,.2f}")
-                b.metric("综合情景减排量（万吨）", f"{delta:,.2f}")
-                c.metric("综合情景减排率", pct)
+                a.metric("基准预测总量（万吨）", f"{totals[baseline_label]:,.2f}", border=True)
+                b.metric("综合情景减排量（万吨）", f"{delta:,.2f}", border=True)
+                c.metric("综合情景减排率", pct, border=True)
                 overview, regional, records = st.tabs(["情景与模型对比", "省际差异", "逐年逐省明细"])
                 with overview:
                     by_model = filtered.groupby("模型", sort=False)[scenario_names].sum()
@@ -1624,9 +1331,9 @@ elif page == "政策情景模拟":
                 st.warning("存在基准预测总量非正的模型，相关减排率无法定义。")
             qualifies = valid & (grid["达标模型数"] == len(model_names))
             a, b, c = st.columns(3)
-            a.metric("全部模型达标", int(qualifies.sum()))
-            b.metric("部分模型达标", int((valid & grid["达标模型数"].between(1, len(model_names) - 1)).sum()))
-            c.metric("无模型达标", int((valid & (grid["达标模型数"] == 0)).sum()))
+            a.metric("全部模型达标", int(qualifies.sum()), border=True)
+            b.metric("部分模型达标", int((valid & grid["达标模型数"].between(1, len(model_names) - 1)).sum()), border=True)
+            c.metric("无模型达标", int((valid & (grid["达标模型数"] == 0)).sum()), border=True)
 
             chart_view = st.selectbox("热力图显示", ["达标模型数", "模型最低预测减排率（%）", *model_names])
             values = grid.pivot(index=industry_col, columns=energy_col, values=chart_view)
