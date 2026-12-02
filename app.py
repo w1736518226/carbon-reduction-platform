@@ -1062,68 +1062,69 @@ elif page == "减排潜力评估":
                                     )
                                 }
 
-                        for key in ("scenario_details", "scenario_results", "scenario_parameters", "policy_grid", "ai_report"):
+                        # 滚动时间窗口验证
+                        rolling_results = []
+
+                        with st.spinner("正在进行逐年滚动验证……"):
+                            for test_year in years[6:]:
+                                fold_train = model_df[
+                                    model_df["year"] < test_year
+                                ]
+                                fold_test = model_df[
+                                    model_df["year"] == test_year
+                                ]
+
+                                if len(fold_train) < 20 or fold_test.empty:
+                                    continue
+
+                                fold_X_train = X_all.loc[fold_train.index]
+                                fold_X_test = X_all.loc[fold_test.index]
+
+                                fold_y_train = fold_train[target_col]
+                                fold_y_test = fold_test[target_col]
+
+                                for name, model in models.items():
+                                    fold_model = model.__class__(
+                                        **model.get_params()
+                                    )
+
+                                    fold_model.fit(
+                                        fold_X_train, fold_y_train
+                                    )
+
+                                    fold_pred = fold_model.predict(
+                                        fold_X_test
+                                    )
+
+                                    rolling_results.append({
+                                        "测试年份": int(test_year),
+                                        "模型": name,
+                                        "R²": r2_score(
+                                            fold_y_test, fold_pred
+                                        ),
+                                        "RMSE": mean_squared_error(
+                                            fold_y_test, fold_pred
+                                        ) ** 0.5,
+                                        "MAE": mean_absolute_error(
+                                            fold_y_test, fold_pred
+                                        )
+                                    })
+
+                        st.session_state.rolling_results = pd.DataFrame(
+                            rolling_results
+                        )
+
+                        for key in ("scenario_details", "scenario_results", "scenario_parameters", "policy_grid", "shap_importance", "ai_report"):
                             st.session_state.pop(key, None)
                         st.session_state.ml_models = models
-                        st.session_state.ml_results = results
                         st.session_state.ml_predictions = predictions
                         st.session_state.ml_test = test_df.copy()
                         st.session_state.ml_features = X_train.columns.tolist()
                         st.session_state.ml_train_features = X_train.copy()
                         st.session_state.ml_test_features = X_test.copy()
 
-                        st.success("三个模型训练完成！")
-
-                        # 滚动时间窗口验证
-                        rolling_results = []
-
-                        for test_year in years[6:]:
-                            fold_train = model_df[
-                                model_df["year"] < test_year
-                            ]
-                            fold_test = model_df[
-                                model_df["year"] == test_year
-                            ]
-
-                            if len(fold_train) < 20 or fold_test.empty:
-                                continue
-
-                            fold_X_train = X_all.loc[fold_train.index]
-                            fold_X_test = X_all.loc[fold_test.index]
-
-                            fold_y_train = fold_train[target_col]
-                            fold_y_test = fold_test[target_col]
-
-                            for name, model in models.items():
-                                fold_model = model.__class__(
-                                    **model.get_params()
-                                )
-
-                                fold_model.fit(
-                                    fold_X_train, fold_y_train
-                                )
-
-                                fold_pred = fold_model.predict(
-                                    fold_X_test
-                                )
-
-                                rolling_results.append({
-                                    "测试年份": int(test_year),
-                                    "模型": name,
-                                    "R²": r2_score(
-                                        fold_y_test, fold_pred
-                                    ),
-                                    "RMSE": mean_squared_error(
-                                        fold_y_test, fold_pred
-                                    ) ** 0.5,
-                                    "MAE": mean_absolute_error(
-                                        fold_y_test, fold_pred
-                                    )
-                                })
-
-                        st.session_state.rolling_results = pd.DataFrame(
-                            rolling_results
-                        )
+                        st.session_state.ml_results = results
+                        st.success("三个模型训练和滚动验证完成！")
 
                     # 展示训练结果
                     if "ml_results" in st.session_state:
@@ -1158,9 +1159,13 @@ elif page == "减排潜力评估":
                         st.divider()
                         st.subheader("四、滚动时间窗口验证")
 
-                        rolling_df = st.session_state.rolling_results
+                        rolling_df = st.session_state.get("rolling_results")
 
-                        if not rolling_df.empty:
+                        if rolling_df is None:
+                            st.info("本次会话的滚动验证尚未完成。请重新点击「训练三个模型并开展验证」，并等待验证结束。")
+                        elif rolling_df.empty:
+                            st.info("当前数据没有满足条件的滚动验证年份。")
+                        else:
 
                             st.write(
                                 "每次使用测试年份之前的全部历史样本训练，"
@@ -1199,9 +1204,6 @@ elif page == "减排潜力评估":
                                 fig_roll,
                                 use_container_width=True
                             )
-
-                        else:
-                            st.warning("当前数据未形成有效的滚动验证结果。")
 
                         st.divider()
                         st.subheader("五、真实值与预测值比较")
